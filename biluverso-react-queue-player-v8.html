@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Player BiluVerso v5 — Fila + Embeds Estáveis</title>
+  <style>
+    :root{
+      --bg:#0b0e0f; --panel:#0f1519; --panel2:#0b1013; --line:#1c252b;
+      --accent:#44ff88; --accent2:#26c06f; --text:#e8f1ef; --muted:#9fb2ac; --danger:#ff5577; --warn:#ffcc55;
+    }
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--text);
+      font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial}
+    .app{display:flex;height:100%;gap:10px;box-sizing:border-box;padding:10px}
+    .side{width:360px;min-width:280px;max-width:420px;background:var(--panel);border:1px solid var(--line);
+      border-radius:14px;display:flex;flex-direction:column;overflow:hidden}
+    .side .head{padding:10px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+    .side input[type=text]{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--text);
+      border-radius:10px;padding:10px 12px;outline:none;font-size:14px}
+    .btn{background:var(--accent);color:#062a15;border:0;padding:10px 12px;border-radius:10px;font-weight:700;cursor:pointer}
+    .btn.alt{background:#172126;color:#cfe8de;border:1px solid #2a3740}
+    .btn.danger{background:var(--danger);color:#2b060c}
+    .hint{font-size:12px;color:#9fb2ac}
+    .list{flex:1;overflow:auto}
+    .item{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border-bottom:1px solid #12191e;cursor:pointer}
+    .item:hover{background:#0d1418}
+    .meta{display:flex;flex-direction:column;gap:4px}
+    .platform{font-size:11px;color:#9adbb7;text-transform:uppercase;letter-spacing:.06em}
+    .url{font-size:12px;color:#cfe8de;word-break:break-all}
+    .actions{display:flex;gap:6px}
+    .act{background:transparent;border:1px solid #2a3640;color:#a9c6ff;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:12px}
+    .act.del{color:#ff9aa7;border-color:#3a1f26}
+    .foot{padding:10px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+    .counter{font-weight:700;color:#9befc4}
+
+    .main{flex:1;display:flex;flex-direction:column;gap:10px}
+    .controls{display:flex;gap:8px;padding:10px;border-bottom:1px solid var(--line);align-items:center;flex-wrap:wrap}
+    .viewer{flex:1;display:flex;align-items:stretch;justify-content:center;background:#050708;position:relative;overflow:hidden;}
+    .stage{flex:1;max-width:100%;height:100%;display:flex;background:#000;border:1px solid #0e1519;border-radius:12px;overflow:hidden;margin:10px;position:relative;}
+    .embed{position:relative;display:flex;width:100%;height:100%;min-height:400px;background:#000;overflow:hidden;align-items:center;justify-content:center;}
+    iframe{border:0;display:block;width:100%;height:100%;object-fit:contain;max-width:100%;max-height:100%;background:#000;}
+    .msg{color:#c7d4cf;font-size:14px;text-align:center;padding:18px}
+    .statusbar{padding:8px 12px;border-top:1px solid var(--line);display:flex;gap:12px;align-items:center;justify-content:space-between;background:#0b1013}
+    .badge{font-size:12px;color:#9fb2ac}
+    .badge b{color:#d9fdee}
+
+    .toast{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);background:#0f2a1f;border:1px solid #1b4632;color:#c7f3dc;padding:8px 10px;border-radius:10px;font-size:12px;display:none;z-index:20}
+    .toast.show{display:block}
+  
+.widgets-links{padding:14px 20px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px;background:#0b1013}
+.widgets-links .row{display:flex;gap:8px;align-items:center}
+.widgets-links input[type=text]{flex:1;background:#061015;border:1px solid var(--line);color:#cfe8de;border-radius:8px;padding:8px 10px;outline:none;font-size:13px}
+.widgets-links .btn{padding:8px 12px;font-size:13px}
+
+</style>
+</head>
+<body>
+  <div class="app">
+    <aside class="side">
+      <div class="head">
+        <input id="url" type="text" placeholder="Cole o link (TikTok, Reels, Shorts, etc.)" />
+        <button id="add" class="btn">Adicionar</button>
+      </div>
+      <div id="list" class="list"></div>
+      <div class="foot">
+        <span>Na fila: <span id="qcount" class="counter">0</span></span>
+        <button id="clear" class="btn danger">Limpar fila</button>
+      </div>
+    </aside>
+
+    <section class="main">
+      <div class="controls">
+        <button id="playNow" class="btn alt">Tocar agora</button>
+        <button id="next" class="btn alt">Próximo ⏭️</button>
+        <button id="pause" class="btn warn">Pausar ⏸️</button>
+        <button id="reload" class="btn alt">Recarregar 🔁</button>
+        <button id="mute" class="btn alt">Mute/Unmute 🔇</button>
+        <span class="hint">Enter adiciona • Ctrl+Enter toca agora • Espaço: Pausar/Retomar</span>
+      </div>
+
+      <div class="viewer">
+        <div class="stage">
+          <div id="toast" class="toast">Foco no player. Aperte Espaço novamente para pausar/retomar.</div>
+          <div id="embed" class="embed">
+            <div class="msg">Adicione links na fila e clique em um item para tocar.<br/>O player ajusta ao tamanho original (sem corte).</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="statusbar">
+        <span class="badge">🎬 Tocando: <b id="statusPlat">—</b></span>
+        <span class="badge">Widgets: desativados nesta versão focada em estabilidade.</span>
+      </div>
+    </section>
+  </div>
+      <div class="widgets-links">
+        <div class="row">
+          <label style="min-width:160px;">🟦 Widget Horizontal:</label>
+          <input id="link-horz" type="text" readonly value="biluverso-widget-horizontal.html" />
+          <button class="btn alt" onclick="copyText('link-horz')">📋 Copiar</button>
+        </div>
+        <div class="row">
+          <label style="min-width:160px;">🟩 Widget Vertical:</label>
+          <input id="link-vert" type="text" readonly value="biluverso-widget-vertical.html" />
+          <button class="btn alt" onclick="copyText('link-vert')">📋 Copiar</button>
+        </div>
+      </div>
+
+
+  <script>
+function copyText(id){const el=document.getElementById(id);el.select();el.setSelectionRange(0,99999);document.execCommand('copy');}
+    const $ = s=>document.querySelector(s);
+    const listEl = $('#list'), input = $('#url');
+    const qcount = $('#qcount'), embed = $('#embed'), statusPlat = $('#statusPlat');
+    const btnAdd = $('#add'), btnClear = $('#clear'), btnPlayNow = $('#playNow'), btnNext = $('#next'), btnPause = $('#pause'), btnReload = $('#reload'), btnMute = $('#mute');
+    const toast = $('#toast');
+
+    let queue = []; let currentIndex = -1; let isPaused = false;
+
+    const isYT = u=>/youtu\.be|youtube\.com/.test(u);
+    const isTK = u=>/tiktok\.com/.test(u);
+    const isIG = u=>/instagram\.com/.test(u);
+
+    function platformOf(u){ if (isTK(u)) return 'TikTok'; if (isIG(u)) return 'Instagram'; if (isYT(u)) return 'YouTube'; return 'Link'; }
+    function save(){ localStorage.setItem('bv5_queue', JSON.stringify(queue)); }
+    function load(){ try{ queue = JSON.parse(localStorage.getItem('bv5_queue')||'[]')||[] }catch(e){ queue=[] } renderList(); }
+    function renderList(){
+      qcount.textContent = queue.length;
+      listEl.innerHTML = '';
+      queue.forEach((url,i)=>{
+        const item = document.createElement('div'); item.className='item'; item.dataset.idx=i;
+        const left = document.createElement('div'); left.className='meta';
+        left.innerHTML = `<div class="platform">${platformOf(url)}</div><div class="url">${url}</div>`;
+        const right = document.createElement('div'); right.className='actions';
+        const up = mkBtn('↑','act'); const down = mkBtn('↓','act'); const del = mkBtn('Excluir','act del');
+        right.appendChild(up); right.appendChild(down); right.appendChild(del);
+        item.appendChild(left); item.appendChild(right);
+        item.addEventListener('click', e=>{ if(e.target.tagName==='BUTTON') return; playAt(i); });
+        up.addEventListener('click', e=>{ e.stopPropagation(); if(i>0){ [queue[i-1],queue[i]]=[queue[i],queue[i-1]]; save(); renderList(); }});
+        down.addEventListener('click', e=>{ e.stopPropagation(); if(i<queue.length-1){ [queue[i+1],queue[i]]=[queue[i],queue[i+1]]; save(); renderList(); }});
+        del.addEventListener('click', e=>{ e.stopPropagation(); queue.splice(i,1); if (currentIndex>=queue.length) currentIndex=queue.length-1; save(); renderList(); });
+        listEl.appendChild(item);
+      });
+      if (currentIndex>=0){ const cur = listEl.querySelector(`.item[data-idx="${currentIndex}"]`); if(cur) cur.style.background='#10221a'; }
+    }
+    function mkBtn(t,cls){ const b=document.createElement('button'); b.className=cls; b.textContent=t; return b; }
+
+    function showMsg(t){ embed.innerHTML = `<div class="msg">${t}</div>`; }
+    function ensureScript(src,id,cb){ if (id && document.getElementById(id)) { cb&&cb(); return; } const s=document.createElement('script'); if(id) s.id=id; s.async=true; s.src=src; s.onload=()=>cb&&cb(); document.body.appendChild(s); }
+
+    function parseYT(u){
+      try{ const url=new URL(u); if(url.hostname.includes('youtu.be')) return url.pathname.slice(1);
+        if (url.pathname.startsWith('/shorts/')) return url.pathname.split('/')[2];
+        if (url.searchParams.get('v')) return url.searchParams.get('v'); }catch(e){}
+      const m=u.match(/(?:v=|\/shorts\/|youtu\.be\/)([A-Za-z0-9_-]{6,})/); return m?m[1]:null;
+    }
+
+    // ------ EMBED LOADERS (sem corte) ------
+    function loadYouTube(url){
+      const id = parseYT(url); if(!id){ showMsg('ID do YouTube não reconhecido.'); return; }
+      const ifr = document.createElement('iframe');
+      ifr.src = `https://www.youtube.com/embed/${id}?autoplay=1&playsinline=1&rel=0&modestbranding=1&enablejsapi=1`;
+      ifr.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
+      ifr.referrerPolicy = 'strict-origin-when-cross-origin';
+      embed.replaceChildren(ifr);
+      isPaused=false; btnPause.textContent='Pausar ⏸️';
+    }
+
+    function loadTikTok(url){
+      // Usa o embed oficial com blockquote + script (auto-responsivo)
+      embed.innerHTML = '';
+      const holder = document.createElement('div');
+      const block=document.createElement('blockquote');
+      block.className='tiktok-embed';
+      block.setAttribute('cite', url);
+      block.style.width='100%'; block.style.maxWidth='100%';
+      block.innerHTML='<section></section>';
+      holder.appendChild(block);
+      embed.appendChild(holder);
+      ensureScript('https://www.tiktok.com/embed.js','tk-embed',()=>{
+        // nada aqui, o script processa automaticamente
+      });
+      isPaused=false; btnPause.textContent='Pausar ⏸️';
+      setTimeout(()=>{ if(!embed.querySelector('iframe')) showMsg('TikTok bloqueou o embed (verifique se é público/login).'); }, 2500);
+    }
+
+    function loadInstagram(url){
+      // normaliza /reels/ -> /reel/ e garante trailing slash
+      try{
+        const u = new URL(url);
+        if (u.pathname.startsWith('/reels/')) {
+          u.pathname = u.pathname.replace('/reels/', '/reel/');
+        }
+        if (!u.pathname.endsWith('/')) u.pathname += '/';
+        url = u.toString();
+      }catch(_){}
+
+      // Usa blockquote + embed.js (mais estável e auto-responsivo que iframe /embed direto)
+      embed.innerHTML = '';
+      const holder = document.createElement('div');
+      const block=document.createElement('blockquote');
+      block.className='instagram-media';
+      block.setAttribute('data-instgrm-permalink', url);
+      block.setAttribute('data-instgrm-version','14');
+      block.style.width='100%'; block.style.maxWidth='100%'; block.style.margin='0 auto';
+      holder.appendChild(block);
+      embed.appendChild(holder);
+      ensureScript('https://www.instagram.com/embed.js','ig-embed',()=>{
+        try{
+          if(window.instgrm && window.instgrm.Embeds){ window.instgrm.Embeds.process(); }
+        }catch(e){}
+        // Ajuste pós-processamento: se o iframe aparecer, deixe o container crescer
+        setTimeout(()=>{
+          const ifr = embed.querySelector('iframe[src*="instagram.com"]');
+          if (ifr) {
+            ifr.style.width = '100%';
+            ifr.style.height = ifr.style.height || 'auto';
+            // garante que o container não corte
+            const emb = document.getElementById('embed');
+            emb.style.height = 'auto';
+          }
+        }, 800);
+
+        try{
+          if(window.instgrm && window.instgrm.Embeds){ window.instgrm.Embeds.process(); }
+        }catch(e){}
+      });
+      isPaused=false; btnPause.textContent='Pausar ⏸️';
+      setTimeout(()=>{
+        const ifr = embed.querySelector('iframe[src*="instagram.com"]');
+        if (ifr) {
+          ifr.style.height = 'auto';
+          ifr.style.minHeight = '600px';
+          ifr.addEventListener('load', ()=>{
+            try { ifr.style.height = ifr.contentWindow.document.body.scrollHeight + 'px'; }catch(_){}
+          });
+        } else {
+          showMsg('Instagram bloqueou o embed (post/reel privado ou exigindo login).');
+        }
+      }, 3000);
+    }
+
+    function loadGeneric(url){
+      const ifr = document.createElement('iframe');
+      ifr.src = url;
+      ifr.allow = 'autoplay; encrypted-media; picture-in-picture; web-share';
+      embed.replaceChildren(ifr);
+      isPaused=false; btnPause.textContent='Pausar ⏸️';
+    }
+
+    function loadEmbed(url){
+      localStorage.setItem('bv5_current_url', url);
+      localStorage.setItem('bv5_current_ts', String(Date.now()));
+      statusPlat.textContent = platformOf(url);
+
+      if (isYT(url)) return loadYouTube(url);
+      if (isTK(url)) return loadTikTok(url);
+      if (isIG(url)) return loadInstagram(url);
+      return loadGeneric(url);
+    }
+
+    function playAt(i){
+      if (i<0 || i>=queue.length){ showMsg('Fim da fila.'); currentIndex=-1; return; }
+      currentIndex = i; save(); renderList(); loadEmbed(queue[i]);
+    }
+    function next(){ if (!queue.length){ showMsg('Fila vazia.'); return; } if (currentIndex<queue.length-1) playAt(currentIndex+1); else showMsg('Fim da fila.'); }
+
+    btnAdd.addEventListener('click', ()=>{ const u=input.value.trim(); if(!u) return; queue.push(u); save(); renderList(); input.value=''; });
+    btnClear.addEventListener('click', ()=>{ queue=[]; save(); renderList(); currentIndex=-1; showMsg('Fila limpa.'); });
+    btnPlayNow.addEventListener('click', ()=>{ const u=input.value.trim(); if(u){ queue.push(u); save(); renderList(); input.value=''; playAt(queue.length-1); } else { next(); }});
+    btnNext.addEventListener('click', next);
+    btnReload.addEventListener('click', ()=>{ if(currentIndex>=0) loadEmbed(queue[currentIndex]); });
+
+    // ------ Controles de pausa ------
+    function togglePause(){
+      const yti = embed.querySelector('iframe[src*="youtube.com/embed/"]');
+      if (yti){
+        const msg = isPaused ? '{"event":"command","func":"playVideo","args":""}' : '{"event":"command","func":"pauseVideo","args":""}';
+        try{ yti.contentWindow.postMessage(msg,'*'); isPaused=!isPaused; btnPause.textContent = isPaused ? 'Retomar ▶️' : 'Pausar ⏸️'; }catch(e){}
+        return;
+      }
+      // Para TikTok/Instagram: focamos o player e avisamos para apertar espaço novamente
+      const anyIframe = embed.querySelector('iframe');
+      if (anyIframe){
+        try{ anyIframe.contentWindow.focus(); }catch(_){}
+        showToast('Foco no player. Aperte Espaço novamente para pausar/retomar.');
+      } else {
+        showMsg('Use os controles do player.');
+      }
+    }
+    btnPause.addEventListener('click', togglePause);
+
+    btnMute.addEventListener('click', ()=>{
+      const yti = embed.querySelector('iframe[src*="youtube.com/embed/"]');
+      if (yti){
+        const msg = '{"event":"command","func":"toggleMute","args":""}';
+        try{ yti.contentWindow.postMessage(msg,'*'); }catch(e){};
+      } else {
+        showMsg('Mute via botão é garantido apenas no YouTube.');
+      }
+    });
+
+    document.addEventListener('keydown', (e)=>{
+      const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (e.code === 'Space' && tag !== 'input' && tag !== 'textarea'){
+        e.preventDefault(); togglePause();
+      }
+      if (e.key==='Enter' && e.ctrlKey){ e.preventDefault(); btnPlayNow.click(); }
+      else if (e.key==='Enter' && !e.ctrlKey && document.activeElement===input){ e.preventDefault(); btnAdd.click(); }
+    });
+
+    function showToast(txt){
+      toast.textContent = txt;
+      toast.classList.add('show');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=>toast.classList.remove('show'), 2200);
+    }
+
+    (function init(){
+      load();
+      const p=new URLSearchParams(location.search);
+      const adds=p.getAll('add'); if(adds.length){ adds.forEach(u=>queue.push(u)); save(); renderList(); }
+      if (p.get('play')==='1' && queue.length){ playAt(0); }
+    })();
+  </script>
+</body>
+</html>
